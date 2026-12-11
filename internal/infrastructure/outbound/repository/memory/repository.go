@@ -53,13 +53,12 @@ func (r *Repository) GetRefreshToken(ctx context.Context, token string) (*models
 
 	t, exists := r.tokens[token]
 	if !exists {
-		r.log.Debug("Refresh token not found", "token", token)
+		r.log.Debug("Refresh token not found")
 		return nil, custom_errors.ErrInvalidToken
 	}
 
 	if time.Now().After(t.ExpiresAt) {
 		r.log.Debug("Refresh token expired",
-			"token", token,
 			"expires_at", t.ExpiresAt)
 		return nil, custom_errors.ErrTokenExpired
 	}
@@ -92,7 +91,7 @@ func (r *Repository) DeleteRefreshToken(ctx context.Context, token string) error
 	defer r.mu.Unlock()
 
 	if _, exists := r.tokens[token]; !exists {
-		r.log.Debug("No refresh token found to delete", "token", token)
+		r.log.Debug("No refresh token found to delete")
 		return custom_errors.ErrInvalidToken
 	}
 

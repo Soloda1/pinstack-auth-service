@@ -97,18 +97,18 @@ func (m *Manager) createRefreshToken(userID int64, jti string) (string, error) {
 func (m *Manager) ParseRefreshToken(tokenString string) (*model.TokenClaims, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &model.TokenClaims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			m.logger.Warn("unexpected signing method", slog.String("alg", fmt.Sprintf("%v", token.Header["alg"])))
-			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+			m.logger.Warn("unexpected refresh token signing method")
+			return nil, errors.New("unexpected signing method")
 		}
 		return m.refreshSecretKey, nil
 	})
 
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
-			m.logger.Debug("refresh token expired", slog.String("token", tokenString))
+			m.logger.Debug("refresh token expired")
 			return nil, custom_errors.ErrTokenExpired
 		}
-		m.logger.Error("failed to parse refresh token", slog.String("error", err.Error()))
+		m.logger.Debug("invalid refresh token")
 		return nil, custom_errors.ErrInvalidToken
 	}
 

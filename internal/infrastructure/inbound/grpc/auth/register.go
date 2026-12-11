@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"github.com/soloda1/pinstack-proto-definitions/custom_errors"
-	"log/slog"
 	"pinstack-auth-service/internal/domain/models"
 	"pinstack-auth-service/internal/utils"
 
@@ -23,7 +22,7 @@ type RegisterRequest struct {
 }
 
 func (s *AuthGRPCService) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.TokenPair, error) {
-	s.log.Info("Register attempt", slog.Any("req", req))
+	s.log.Info("Register attempt")
 
 	input := RegisterRequest{
 		Username:  req.Username,

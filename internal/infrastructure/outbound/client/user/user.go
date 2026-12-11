@@ -43,7 +43,7 @@ func (u userClient) GetUser(ctx context.Context, id int64) (*models.User, error)
 }
 
 func (u userClient) CreateUser(ctx context.Context, user *models.User) (*models.User, error) {
-	u.log.Info("Creating new user", slog.Any("user", user))
+	u.log.Info("Creating new user", slog.String("username", user.Username))
 	resp, err := u.client.CreateUser(ctx, &pb.CreateUserRequest{
 		Username:  user.Username,
 		Email:     user.Email,

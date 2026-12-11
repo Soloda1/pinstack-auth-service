@@ -3,6 +3,7 @@ package auth_repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"pinstack-auth-service/internal/domain/models"
 	ports "pinstack-auth-service/internal/domain/ports/output"
@@ -14,6 +15,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// tokenQueryError keeps SQL error detail and parameter values out of the log.
+func tokenQueryError(err error) slog.Attr {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return slog.String("sqlstate", pgErr.Code)
+	}
+	return slog.String("error_type", fmt.Sprintf("%T", err))
+}
 
 type Repository struct {
 	pool    *pgxpool.Pool
@@ -55,13 +65,13 @@ func (r *Repository) CreateRefreshToken(ctx context.Context, token *models.Refre
 			switch pgErr.Code {
 			case "23505": // unique_violation
 				r.log.Error("Refresh token already exists",
-					slog.String("error", err.Error()),
+					slog.String("sqlstate", pgErr.Code),
 					slog.String("jti", token.JTI))
 				return custom_errors.ErrOperationNotAllowed
 			}
 		}
 		r.log.Error("Failed to create refresh token",
-			slog.String("error", err.Error()),
+			tokenQueryError(err),
 			slog.String("jti", token.JTI),
 			slog.Int64("user_id", token.UserID))
 		return custom_errors.ErrDatabaseQuery
@@ -97,18 +107,15 @@ func (r *Repository) GetRefreshToken(ctx context.Context, token string) (refresh
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			r.log.Debug("Refresh token not found", slog.String("token", token))
+			r.log.Debug("Refresh token not found")
 			return nil, custom_errors.ErrInvalidToken
 		}
-		r.log.Error("Failed to get refresh token",
-			slog.String("error", err.Error()),
-			slog.String("token", token))
+		r.log.Error("Failed to get refresh token", tokenQueryError(err))
 		return nil, custom_errors.ErrDatabaseQuery
 	}
 
 	if time.Now().After(rt.ExpiresAt) {
 		r.log.Debug("Refresh token expired",
-			slog.String("token", token),
 			slog.Time("expires_at", rt.ExpiresAt))
 		return nil, custom_errors.ErrTokenExpired
 	}
@@ -147,7 +154,7 @@ func (r *Repository) GetRefreshTokenByJTI(ctx context.Context, jti string) (refr
 			return nil, custom_errors.ErrInvalidToken
 		}
 		r.log.Error("Failed to get refresh token by JTI",
-			slog.String("error", err.Error()),
+			tokenQueryError(err),
 			slog.String("jti", jti))
 		return nil, custom_errors.ErrDatabaseQuery
 	}
@@ -177,14 +184,12 @@ func (r *Repository) DeleteRefreshToken(ctx context.Context, token string) (err 
 	query := `DELETE FROM refresh_tokens WHERE token = @token`
 	result, err := r.pool.Exec(ctx, query, args)
 	if err != nil {
-		r.log.Error("Failed to delete refresh token",
-			slog.String("error", err.Error()),
-			slog.String("token", token))
+		r.log.Error("Failed to delete refresh token", tokenQueryError(err))
 		return custom_errors.ErrDatabaseQuery
 	}
 
 	if result.RowsAffected() == 0 {
-		r.log.Debug("No refresh token found to delete", slog.String("token", token))
+		r.log.Debug("No refresh token found to delete")
 		return custom_errors.ErrInvalidToken
 	}
 
@@ -207,7 +212,7 @@ func (r *Repository) DeleteRefreshTokenByJTI(ctx context.Context, jti string) (e
 	result, err := r.pool.Exec(ctx, query, args)
 	if err != nil {
 		r.log.Error("Failed to delete refresh token by JTI",
-			slog.String("error", err.Error()),
+			tokenQueryError(err),
 			slog.String("jti", jti))
 		return custom_errors.ErrDatabaseQuery
 	}
@@ -236,7 +241,7 @@ func (r *Repository) DeleteUserRefreshTokens(ctx context.Context, userID int64) 
 	_, err = r.pool.Exec(ctx, query, args)
 	if err != nil {
 		r.log.Error("Failed to delete user refresh tokens",
-			slog.String("error", err.Error()),
+			tokenQueryError(err),
 			slog.Int64("user_id", userID))
 		return custom_errors.ErrDatabaseQuery
 	}
@@ -260,7 +265,7 @@ func (r *Repository) DeleteExpiredTokens(ctx context.Context, before time.Time) 
 	_, err = r.pool.Exec(ctx, query, args)
 	if err != nil {
 		r.log.Error("Failed to delete expired tokens",
-			slog.String("error", err.Error()),
+			tokenQueryError(err),
 			slog.Time("before", before))
 		return custom_errors.ErrDatabaseQuery
 	}
