@@ -19,7 +19,7 @@ type userClient struct {
 	log    ports.Logger
 }
 
-func NewUserClient(conn *grpc.ClientConn, log ports.Logger) ports.UserClient {
+func NewUserClient(conn *grpc.ClientConn, log ports.Logger) *userClient {
 	return &userClient{
 		client: pb.NewUserServiceClient(conn),
 		log:    log,

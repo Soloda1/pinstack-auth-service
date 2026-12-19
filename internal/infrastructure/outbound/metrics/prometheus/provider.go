@@ -2,13 +2,11 @@ package prometheus
 
 import (
 	"time"
-
-	"pinstack-auth-service/internal/domain/ports/output"
 )
 
 type PrometheusMetricsProvider struct{}
 
-func NewPrometheusMetricsProvider() output.MetricsProvider {
+func NewPrometheusMetricsProvider() *PrometheusMetricsProvider {
 	return &PrometheusMetricsProvider{}
 }
 
